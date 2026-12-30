@@ -146,17 +146,6 @@ export default function ChatInterface() {
 
       {/* Main chat container */}
       <main className="flex-1 max-w-3xl w-full mx-auto flex flex-col p-4 overflow-hidden">
-        {handedOver && (
-          <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 flex items-start gap-2.5">
-            <ShieldAlert className="h-4 w-4 mt-0.5 shrink-0 text-amber-600" />
-            <div>
-              <strong>Handed over to Lena in our office.</strong> Our team will
-              reply within one business day. For urgent matters, please call{" "}
-              <span className="font-medium">(555) 010-0100</span>.
-            </div>
-          </div>
-        )}
-
         <div className="flex-1 bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col overflow-hidden">
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {messages.length === 0 ? (
@@ -213,6 +202,17 @@ export default function ChatInterface() {
                 <div className="bg-slate-100 text-slate-500 rounded-2xl rounded-bl-sm px-4 py-2.5 text-sm inline-flex items-center gap-2">
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Checking Tidewell records...
+                </div>
+              </div>
+            )}
+
+            {handedOver && !loading && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 flex items-start gap-2.5">
+                <ShieldAlert className="h-4 w-4 mt-0.5 shrink-0 text-amber-600" />
+                <div>
+                  <strong>Handed over to Lena in our office.</strong> Our team
+                  will reply within one business day. For urgent matters, please
+                  call <span className="font-medium">(555) 010-0100</span>.
                 </div>
               </div>
             )}
