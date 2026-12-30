@@ -15,16 +15,26 @@ const SUPPORTED_APPLIANCES = new Set([
   "dryer",
   "tumble dryer",
   "electric dryer",
+  "clothes dryer",
   "dishwasher",
   "refrigerator",
   "fridge",
   "freezer",
   "electric oven",
   "oven",
+  "electric stove",
   "electric cooktop",
   "cooktop",
   "built-in microwave",
 ]);
+
+function normalizeTimeWindowInput(raw: string): "8:00-12:00" | "12:00-16:00" | "16:00-19:00" | null {
+  const s = raw.trim().toLowerCase();
+  if (s === "8:00-12:00" || s === "8-12" || s.includes("morning")) return "8:00-12:00";
+  if (s === "12:00-16:00" || s === "12-16" || s.includes("afternoon")) return "12:00-16:00";
+  if (s === "16:00-19:00" || s === "16-19" || s.includes("evening")) return "16:00-19:00";
+  return null;
+}
 
 const UNSUPPORTED_BRANDS = new Set(["vellmar", "osterby"]);
 const HOLIDAY_CLOSURES = new Set([
@@ -45,7 +55,7 @@ const TECHNICIANS: TechSpec[] = [
   {
     name: "Tom Alvarez",
     zones: ["A"],
-    appliances: ["washing machine", "washer", "dryer", "tumble dryer", "electric dryer", "dishwasher"],
+    appliances: ["washing machine", "washer", "dryer", "tumble dryer", "electric dryer", "clothes dryer", "dishwasher"],
     workingDays: [1, 2, 3, 4, 5],
   },
   {
@@ -57,7 +67,7 @@ const TECHNICIANS: TechSpec[] = [
   {
     name: "Dev Patel",
     zones: ["A", "B"],
-    appliances: ["electric oven", "oven", "electric cooktop", "cooktop", "built-in microwave"],
+    appliances: ["electric oven", "oven", "electric stove", "electric cooktop", "cooktop", "built-in microwave"],
     workingDays: [2, 3, 4, 5, 6],
   },
   {
@@ -81,7 +91,19 @@ export const CheckAvailabilityInput = z.object({
   appliance: z.string().min(1),
   brand: z.string().min(1),
   scheduledDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  timeWindow: z.enum(["8:00-12:00", "12:00-16:00", "16:00-19:00"]),
+  timeWindow: z
+    .string()
+    .transform((val, ctx) => {
+      const norm = normalizeTimeWindowInput(val);
+      if (!norm) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Must be 8:00-12:00 (Morning), 12:00-16:00 (Afternoon), or 16:00-19:00 (Evening)",
+        });
+        return z.NEVER;
+      }
+      return norm;
+    }),
 });
 
 export const CreateBookingInput = CheckAvailabilityInput.extend({
