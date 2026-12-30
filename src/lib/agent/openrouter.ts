@@ -37,7 +37,7 @@ function getLlmClient(): { openai: OpenAI; baseURL: string } {
     baseURL,
     defaultHeaders: baseURL.includes("openrouter.ai")
       ? {
-          "HTTP-Referer": "https://tidewell-support.vercel.app",
+          "HTTP-Referer": "https://tidewell-appliance-repair-support.vercel.app",
           "X-Title": "Tidewell Appliance Repair Support",
         }
       : undefined,
