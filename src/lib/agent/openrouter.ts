@@ -25,12 +25,13 @@ function getOpenRouterClient(): OpenAI {
 
 function getModelCandidates(): string[] {
   const primary =
-    process.env.OPENROUTER_MODEL || "meta-llama/llama-3.3-70b-instruct:free";
+    process.env.OPENROUTER_MODEL || "nvidia/nemotron-3.5-lightning:free";
   const fallbacks = [
     primary,
-    "meta-llama/llama-3.3-70b-instruct:free",
-    "google/gemini-2.0-flash-exp:free",
-    "qwen/qwen-2.5-72b-instruct:free",
+    "nvidia/nemotron-3.5-lightning:free",
+    "google/gemma-4-31b-it:free",
+    "z-ai/glm-5.3:free",
+    "google/gemma-4-26b-a4b-it:free",
   ];
   return Array.from(new Set(fallbacks));
 }
