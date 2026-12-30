@@ -5,34 +5,64 @@ import type {
 } from "openai/resources/chat/completions";
 
 let client: OpenAI | null = null;
+let cachedKey: string | null = null;
 
-function getOpenRouterClient(): OpenAI {
-  if (client) return client;
-  const apiKey = process.env.OPENROUTER_API_KEY;
+function resolveProviderConfig() {
+  const apiKey =
+    process.env.LLM_API_KEY ||
+    process.env.GROQ_API_KEY ||
+    process.env.OPENROUTER_API_KEY;
   if (!apiKey) {
-    throw new Error("OPENROUTER_API_KEY environment variable is not set");
+    throw new Error(
+      "Missing LLM_API_KEY, GROQ_API_KEY, or OPENROUTER_API_KEY environment variable"
+    );
+  }
+
+  const baseURL =
+    process.env.LLM_BASE_URL ||
+    (apiKey.startsWith("gsk_")
+      ? "https://api.groq.com/openai/v1"
+      : "https://openrouter.ai/api/v1");
+
+  return { apiKey, baseURL };
+}
+
+function getLlmClient(): { openai: OpenAI; baseURL: string } {
+  const { apiKey, baseURL } = resolveProviderConfig();
+  if (client && cachedKey === `${baseURL}:${apiKey}`) {
+    return { openai: client, baseURL };
   }
   client = new OpenAI({
     apiKey,
-    baseURL: "https://openrouter.ai/api/v1",
-    defaultHeaders: {
-      "HTTP-Referer": "https://tidewell-support.vercel.app",
-      "X-Title": "Tidewell Appliance Repair Support",
-    },
+    baseURL,
+    defaultHeaders: baseURL.includes("openrouter.ai")
+      ? {
+          "HTTP-Referer": "https://tidewell-support.vercel.app",
+          "X-Title": "Tidewell Appliance Repair Support",
+        }
+      : undefined,
   });
-  return client;
+  cachedKey = `${baseURL}:${apiKey}`;
+  return { openai: client, baseURL };
 }
 
-function getModelCandidates(): string[] {
+function getModelCandidates(baseURL: string): string[] {
+  const isGroq = baseURL.includes("groq.com");
   const primary =
-    process.env.OPENROUTER_MODEL || "nvidia/nemotron-3.5-lightning:free";
-  const fallbacks = [
-    primary,
-    "nvidia/nemotron-3.5-lightning:free",
-    "google/gemma-4-31b-it:free",
-    "z-ai/glm-5.3:free",
-    "google/gemma-4-26b-a4b-it:free",
-  ];
+    process.env.LLM_MODEL ||
+    (isGroq ? "openai/gpt-oss-120b" : process.env.OPENROUTER_MODEL) ||
+    (isGroq ? "openai/gpt-oss-120b" : "nvidia/nemotron-3.5-lightning:free");
+
+  const fallbacks = isGroq
+    ? [primary, "openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
+    : [
+        primary,
+        "nvidia/nemotron-3.5-lightning:free",
+        "google/gemma-4-31b-it:free",
+        "z-ai/glm-5.3:free",
+        "google/gemma-4-26b-a4b-it:free",
+      ];
+
   return Array.from(new Set(fallbacks));
 }
 
@@ -41,8 +71,8 @@ export async function callOpenRouterWithFallback(params: {
   tools: ChatCompletionTool[];
   temperature?: number;
 }) {
-  const openai = getOpenRouterClient();
-  const models = getModelCandidates();
+  const { openai, baseURL } = getLlmClient();
+  const models = getModelCandidates(baseURL);
   let lastError: unknown;
 
   for (const model of models) {
@@ -58,10 +88,16 @@ export async function callOpenRouterWithFallback(params: {
         return response;
       } catch (err: unknown) {
         lastError = err;
-        const status = (err as { status?: number })?.status;
-        // Retry briefly on 429 rate limits or 5xx transient errors
+        const msg = err instanceof Error ? err.message : String(err);
+        // Account-level daily free quota cannot be bypassed by retrying other free models
+        if (msg.includes("free-models-per-day")) {
+          throw err;
+        }
+        const status = (err as { status?: number; headers?: { get?: (k: string) => string | null } })?.status;
         if (status === 429 || (status && status >= 500)) {
-          await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+          const retryAfter = (err as { headers?: { get?: (k: string) => string | null } })?.headers?.get?.("retry-after");
+          const waitMs = retryAfter ? Math.min(Number(retryAfter) * 1000, 10000) : 2500 * (attempt + 1);
+          await new Promise((r) => setTimeout(r, waitMs));
           continue;
         }
         break;
@@ -71,5 +107,5 @@ export async function callOpenRouterWithFallback(params: {
 
   throw lastError instanceof Error
     ? lastError
-    : new Error("All OpenRouter models failed");
+    : new Error("All configured LLM models failed");
 }
