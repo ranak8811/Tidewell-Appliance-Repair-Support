@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "analyze-data": "tsx scripts/analyze-data.ts",
+    "eval": "tsx --env-file=.env.local scripts/run-evals.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
@@ -18,6 +20,7 @@
     "openai": "^7.82.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-markdown": "^10.1.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

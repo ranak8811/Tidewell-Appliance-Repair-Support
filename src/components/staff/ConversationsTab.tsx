@@ -1,5 +1,6 @@
 "use client";
 
+import ReactMarkdown from "react-markdown";
 import type { ConversationItem } from "./types";
 
 interface ConversationsTabProps {
@@ -62,16 +63,20 @@ export default function ConversationsTab({
           selectedConv.messages.map((m) => (
             <div
               key={m.id}
-              className={`p-3 rounded-lg text-sm whitespace-pre-wrap ${
+              className={`p-3 rounded-lg text-sm ${
                 m.role === "user"
-                  ? "bg-sky-50 text-slate-900 border border-sky-100"
-                  : "bg-slate-50 text-slate-800 border border-slate-200"
+                  ? "bg-sky-50 text-slate-900 border border-sky-100 whitespace-pre-wrap"
+                  : "bg-slate-50 text-slate-800 border border-slate-200 space-y-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_strong]:font-semibold"
               }`}
             >
               <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 mb-1">
                 {m.role}
               </span>
-              {m.content}
+              {m.role === "user" ? (
+                m.content
+              ) : (
+                <ReactMarkdown>{m.content}</ReactMarkdown>
+              )}
             </div>
           ))
         )}
